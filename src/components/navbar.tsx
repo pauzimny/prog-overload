@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Menu, X, User } from "lucide-react";
+import { Menu, User, X } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/auth-context";
 import { isAdmin } from "@/lib/admin";
 
@@ -29,6 +29,7 @@ export default function Navbar() {
 
   const navItems = [
     { name: "Home", href: user ? "/dashboard" : "/" },
+    ...(user ? [{ name: "Stats", href: "/stats" }] : []),
     ...(isAdminUser ? [{ name: "Kettlebell", href: "/kettlebell" }] : []),
 
     ...(isAdminUser ? [{ name: "Admin", href: "/admin" }] : []),
