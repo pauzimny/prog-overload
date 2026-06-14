@@ -25,6 +25,12 @@ export type UserExerciseProgression = {
   last_performed_at: string;
 };
 
+export type UserExerciseOption = {
+  exercise_key: string;
+  exercise_name: string;
+  last_performed_at: string;
+};
+
 export async function getTopExerciseProgressions(
   userId: string,
   limit = 3,
@@ -73,4 +79,32 @@ export async function getUserExerciseStatsPoints(
   }
 
   return (data ?? []) as UserExerciseStatPoint[];
+}
+
+export async function getUserExerciseOptions(
+  userId: string,
+): Promise<UserExerciseOption[]> {
+  const { data, error } = await supabase
+    .from("user_exercise_stats_v")
+    .select("exercise_key, exercise_name, performed_at")
+    .eq("user_id", userId)
+    .order("performed_at", { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  const map = new Map<string, UserExerciseOption>();
+  for (const row of data ?? []) {
+    const existing = map.get(row.exercise_key);
+    if (!existing) {
+      map.set(row.exercise_key, {
+        exercise_key: row.exercise_key,
+        exercise_name: row.exercise_name,
+        last_performed_at: row.performed_at,
+      });
+    }
+  }
+
+  return Array.from(map.values());
 }

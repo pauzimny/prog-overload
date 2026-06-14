@@ -16,8 +16,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/auth-context";
 import {
   getTopExerciseProgressions,
+  getUserExerciseOptions,
   getUserExerciseStatsPoints,
   type StatsRange,
+  type UserExerciseOption,
   type UserExerciseStatPoint,
 } from "@/lib/user-stats-operations";
 
@@ -34,6 +36,9 @@ export default function StatsPage() {
   const [selectedExerciseKeys, setSelectedExerciseKeys] = useState<string[]>(
     [],
   );
+  const [availableExercises, setAvailableExercises] = useState<
+    UserExerciseOption[]
+  >([]);
   const [allPoints, setAllPoints] = useState<UserExerciseStatPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,12 +82,19 @@ export default function StatsPage() {
         setLoading(true);
         setError(null);
 
-        const topExercises = await getTopExerciseProgressions(user.id, 3);
-        console.log("Top exercises:", topExercises);
-        const keys = topExercises.map((exercise) => exercise.exercise_key);
-        setSelectedExerciseKeys(keys);
+        const allExercises = await getUserExerciseOptions(user.id);
+        setAvailableExercises(allExercises);
 
-        if (keys.length === 0) {
+        const topExercises = await getTopExerciseProgressions(user.id, 3);
+        const keys = topExercises.map((exercise) => exercise.exercise_key);
+        const defaultKeys =
+          keys.length > 0
+            ? keys
+            : allExercises.slice(0, 3).map((exercise) => exercise.exercise_key);
+
+        setSelectedExerciseKeys(defaultKeys);
+
+        if (defaultKeys.length === 0) {
           setAllPoints([]);
         }
       } catch (err) {
@@ -150,8 +162,30 @@ export default function StatsPage() {
 
   const emptyStateMessage =
     selectedExerciseKeys.length === 0
-      ? "No exercises with at least 3 trainings in the last 6 months yet."
+      ? "Select at least one exercise to display statistics."
       : "No points found for the selected range.";
+
+  const selectTop3 = async () => {
+    if (!user) return;
+
+    try {
+      const topExercises = await getTopExerciseProgressions(user.id, 3);
+      const keys = topExercises.map((exercise) => exercise.exercise_key);
+      setSelectedExerciseKeys(keys);
+    } catch (err) {
+      console.error("Failed to select top exercises:", err);
+      setError("Could not load top exercises.");
+    }
+  };
+
+  const toggleExercise = (exerciseKey: string) => {
+    setSelectedExerciseKeys((prev) => {
+      if (prev.includes(exerciseKey)) {
+        return prev.filter((key) => key !== exerciseKey);
+      }
+      return [...prev, exerciseKey];
+    });
+  };
 
   return (
     <ProtectedRoute>
@@ -195,6 +229,70 @@ export default function StatsPage() {
                   </Button>
                 </div>
               </CardHeader>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">
+                  Exercises To Display
+                </CardTitle>
+                <CardDescription>
+                  Choose any exercises you have done. Default is top 3
+                  progression.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setSelectedExerciseKeys(
+                        availableExercises.map(
+                          (exercise) => exercise.exercise_key,
+                        ),
+                      )
+                    }
+                  >
+                    Select All
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={selectTop3}>
+                    Top 3
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedExerciseKeys([])}
+                  >
+                    Clear
+                  </Button>
+                </div>
+
+                {availableExercises.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No exercises found yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {availableExercises.map((exercise) => {
+                      const isSelected = selectedExerciseKeys.includes(
+                        exercise.exercise_key,
+                      );
+
+                      return (
+                        <Button
+                          key={exercise.exercise_key}
+                          variant={isSelected ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => toggleExercise(exercise.exercise_key)}
+                        >
+                          {exercise.exercise_name}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
             </Card>
 
             {error ? (
